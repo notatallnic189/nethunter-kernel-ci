@@ -2,7 +2,7 @@
 
 The whole point of this template: adding a device means adding a directory,
 not editing scripts. This guide walks through the three required variables
-and the three friction points you are most likely to hit.
+and the friction points you are most likely to hit.
 
 ## Step 1: copy the reference device
 
@@ -47,6 +47,12 @@ Details that matter:
   same sources" instead of whatever HEAD happens to be that day. Leave them
   out to track the branch. The reference device ships with pins, recorded
   with the branch each SHA was resolved from.
+- `DEFCONFIG_MARKER` (optional) names the part of your defconfig that has
+  to come out of Kconfig unchanged, usually your own block at the bottom.
+  `lib/check-defconfig.sh` compares every setting below the marker with the
+  generated `.config`, right after `make $DEFCONFIG`, and fails the build on
+  the first one that was dropped or changed. Without the marker the check is
+  skipped.
 
 ## Step 3: make the device yours
 
@@ -71,7 +77,7 @@ Run it from the Actions tab (`Kernel build` workflow, put your device name in
 the input) or push a tag for a full release. The first run is the real test:
 read the log top to bottom once, it is written to be read.
 
-## The three friction points (expect these)
+## The friction points (expect these)
 
 1. **Toolchain mismatch.** 4.4 and 4.9 trees usually build with proton-clang
    out of the box. 4.14+ trees often need a newer clang or extra
@@ -87,6 +93,13 @@ read the log top to bottom once, it is written to be read.
    vendor_boot kernels need more than the classic `BLOCK=` boot flash. Start
    from an AnyKernel3 script known to work for your device and port the
    variables over.
+4. **Hidden Kconfig symbols.** A `CONFIG_FOO=y` line in a defconfig is a
+   request. A symbol without a prompt (hidden, only ever `select`ed by
+   another) ignores it, and the build goes green without it. That is how
+   the whyred kernel lost `FW_LOADER_USER_HELPER` once: in that tree only
+   `FW_LOADER_USER_HELPER_FALLBACK` can select it. Diff the generated
+   `.config` against your defconfig, or set `DEFCONFIG_MARKER` and let the
+   build do it.
 
 When your device builds, open a PR with the directory. Every proven device
 makes the next one easier, and the matrix workflow will pick it up
