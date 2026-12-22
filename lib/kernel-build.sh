@@ -9,6 +9,7 @@
 #   KERNEL_BRANCH    kernel git branch                  (required)
 #   KERNEL_REF       pin the kernel to an exact commit  (optional, overrides branch)
 #   DEFCONFIG        defconfig make target name         (required)
+#   DEFCONFIG_MARKER section that must survive Kconfig  (optional, check skipped without)
 #   KERNEL_IMAGE     boot image target, e.g. Image.gz-dtb or vmlinux (required)
 #   PROTON_REPO      clang toolchain git URL            (optional, proton-clang default)
 #   PROTON_REF       pin proton-clang to an exact commit (optional)
@@ -111,12 +112,32 @@ apply_kernel_patches() {
     -qm "CI overlay: defconfig + kernel patches" || true
 }
 
+# check_defconfig: fail when Kconfig dropped or changed a line of the device's
+# own defconfig section. The defconfig is a request; the generated .config is
+# the result (hidden symbols ignore the value written for them, unmet
+# dependencies drop lines, defaults override what was left out).
+# DEFCONFIG_MARKER names the section; without it there is nothing to compare
+# and the build carries on.
+check_defconfig() {
+  local dfile="${DEFCONFIG_FILE:-}"
+  if [ -z "$dfile" ] && [ -n "${DEVICE:-}" ]; then
+    dfile="$ROOT/devices/$DEVICE/defconfig"
+  fi
+  if [ -z "${DEFCONFIG_MARKER:-}" ]; then
+    echo "[*] defconfig check skipped (DEFCONFIG_MARKER not set)"
+    return 0
+  fi
+  echo "[*] checking the '${DEFCONFIG_MARKER}' section survived Kconfig"
+  bash "$ROOT/lib/check-defconfig.sh" "$dfile" "$KSRC/.config" "$DEFCONFIG_MARKER"
+}
+
 build_kernel_image() {
   : "${KERNEL_IMAGE:?KERNEL_IMAGE not set (Image.gz-dtb, Image.lz4-dtb, vmlinux, ...)}"
   echo "[*] defconfig: $DEFCONFIG"
   make -C "$WORKDIR/kernel-src" O="$KSRC" ARCH="$ARCH" CC="$CC" \
     CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
     "$DEFCONFIG"
+  check_defconfig
   echo "[*] building $KERNEL_IMAGE"
   # A full image build is deliberate: MODVERSIONS=y kernels need the
   # Module.symvers produced by this build before any out-of-tree module can

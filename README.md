@@ -20,7 +20,7 @@ scripts](https://gitlab.com/kalilinux/nethunter/build-scripts/kali-nethunter-pro
 and an [official kernels
 listing](https://gitlab.com/kalilinux/nethunter/build-scripts/kali-nethunter-kernels)
 (rendered at nethunter.kali.org, which lists the whyred kernel from this
-template family). This template complements them with the four things that
+template family). This template complements them with the five things that
 are usually left to hand-rolling:
 
 1. **Signed modules.** Kernels built with `CONFIG_MODULE_SIG_FORCE=y` reject
@@ -36,12 +36,18 @@ are usually left to hand-rolling:
 4. **Device config as a directory.** Adding a device means adding
    `devices/<name>/` with an env file, a defconfig and optional patches. No
    script edits, see [docs/ADD-A-DEVICE.md](docs/ADD-A-DEVICE.md).
+5. **The defconfig, checked.** A line in a defconfig is a request: Kconfig
+   drops it when the symbol is hidden or a dependency is unmet, and the
+   build still goes green. `lib/check-defconfig.sh` compares the device's
+   own section with the generated `.config` and fails the build on the
+   first line that went missing.
 
 ## Layout
 
     build.sh                    entry point: ./build.sh <device>
     lib/
       kernel-build.sh           clone + patch + build the kernel image
+      check-defconfig.sh        the device's defconfig section vs the generated .config
       build-module.sh           clone + patch + build + sign one module
       sign-module.sh            sign-file + "Module signature appended" check
       package-ak3.sh            AnyKernel3 zip + sha256
